@@ -84,8 +84,9 @@ export const createRomaneioSchema = z.object({
   .string()
   .max(200, 'Encaixe muito longo')
   .optional()
-  .nullable()
-  .transform((val) => val ?? ''),
+  .nullable(),
+  // Sem transform: num update parcial, "não enviado" (undefined) tem que
+  // continuar undefined — senão o encaixe salvo era apagado.
   quantidadePecas: z.number().int().min(1, 'Quantidade de peças é obrigatória'),
   quantidadeVolumes: z.number().int().min(0).optional(),
   cortadorResponsavel: z.string().max(100).optional().or(z.literal('')),

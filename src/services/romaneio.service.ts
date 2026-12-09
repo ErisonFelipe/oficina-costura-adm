@@ -189,7 +189,8 @@ export class RomaneioService {
     if (data.tipoTecido !== undefined) updateData.tipoTecido = data.tipoTecido || null;
     if (data.quantidadeRolos !== undefined) updateData.quantidadeRolos = data.quantidadeRolos ?? null;
     if (data.quantidadeFolhas !== undefined) updateData.quantidadeFolhas = data.quantidadeFolhas ?? null;
-    if (data.quantidadeEncaixados !== undefined) updateData.quantidadeEncaixados = data.quantidadeEncaixados || null;    if (data.quantidadePecas !== undefined) updateData.quantidadePecas = data.quantidadePecas;
+    if (data.quantidadeEncaixados !== undefined) updateData.quantidadeEncaixados = data.quantidadeEncaixados || null;
+    if (data.quantidadePecas !== undefined) updateData.quantidadePecas = data.quantidadePecas;
     if (data.quantidadeVolumes !== undefined) updateData.quantidadeVolumes = data.quantidadeVolumes ?? null;
     if (data.cortadorResponsavel !== undefined) updateData.cortadorResponsavel = data.cortadorResponsavel || null;
     if (data.conferidoPor !== undefined) updateData.conferidoPor = data.conferidoPor || null;
