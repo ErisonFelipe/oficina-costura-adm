@@ -79,9 +79,10 @@ export const createRomaneioSchema = z.object({
   tipoTecido: z.string().max(100).optional().or(z.literal('')),
   quantidadeRolos: z.number().int().min(0).optional(),
   quantidadeFolhas: z.number().int().min(0).optional(),
+  // Encaixe por folha, ex: "2P, 4M, 5G" (texto livre, padronizado no painel)
   quantidadeEncaixados: z
   .string()
-  .max(50)
+  .max(200, 'Encaixe muito longo')
   .optional()
   .nullable()
   .transform((val) => val ?? ''),
