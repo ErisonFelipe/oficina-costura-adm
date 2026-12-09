@@ -13,6 +13,7 @@ import { quoteRoutes } from './routes/quote.routes';
 import { userRoutes } from './routes/user.routes';
 import { romaneioRoutes } from './routes/romaneio.routes';
 import { clientRoutes } from './routes/client.routes';
+import { publicRoutes } from './routes/public.routes';
 import { closeBrowser } from './utils/pdfGenerator';
 
 async function bootstrap() {
@@ -120,6 +121,7 @@ if (env.ENABLE_SWAGGER) {
   await app.register(userRoutes, { prefix: '/api/admin/users' });
   await app.register(romaneioRoutes, { prefix: '/api/admin/romaneios' });
   await app.register(clientRoutes, { prefix: '/api/admin/clients' });
+  await app.register(publicRoutes, { prefix: '/api/public' }); // sem login
 
   // ===== HEALTH CHECK =====
   app.get('/health', async () => ({

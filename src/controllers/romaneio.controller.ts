@@ -7,6 +7,7 @@ import {
 } from '../schemas/romaneio.schema';
 import { renderRomaneioHTML } from '../templates/romaneio.template';
 import { htmlToPDF } from '../utils/pdfGenerator';
+import { criarTokenPdf } from '../utils/pdfLink';
 
 export class RomaneioController {
   /**
@@ -152,6 +153,31 @@ export class RomaneioController {
     }
   }
     /**
+   * POST /api/admin/romaneios/:id/link
+   * Gera um link público e temporário do PDF. Devolve só o caminho:
+   * o painel completa com o próprio domínio (CloudFront ou localhost).
+   */
+  async createPdfLink(
+    req: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) {
+    try {
+      const romaneio = await romaneioService.findById(req.params.id);
+      if (!romaneio) {
+        return reply.status(404).send({ error: 'Romaneio não encontrado' });
+      }
+
+      const { token, expiresAt } = criarTokenPdf(romaneio.id);
+      return reply.send({
+        data: { path: `/api/public/romaneios/${token}/pdf`, expiresAt },
+      });
+    } catch (err) {
+      req.log.error(err);
+      return reply.status(500).send({ error: 'Erro ao gerar link do PDF' });
+    }
+  }
+
+  /**
    * GET /api/admin/romaneios/:id/pdf
    * Gera o PDF do romaneio e retorna como download.
    */

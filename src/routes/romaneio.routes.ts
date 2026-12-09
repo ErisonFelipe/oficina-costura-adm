@@ -26,6 +26,16 @@ export async function romaneioRoutes(app: FastifyInstance) {
     handler: romaneioController.generatePDF.bind(romaneioController),
   });
 
+  // Link público e temporário do PDF (para enviar ao cliente)
+  app.post('/:id/link', {
+    schema: {
+      tags: ['Romaneios'],
+      summary: 'Gerar link público (assinado, 30 dias) do PDF',
+      security: [{ bearerAuth: [] }],
+    },
+    handler: romaneioController.createPdfLink.bind(romaneioController),
+  });
+
   // Estatísticas (PRECISA vir antes de /:id)
   app.get('/stats', {
     schema: {
