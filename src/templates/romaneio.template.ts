@@ -48,7 +48,14 @@ interface GradeItem {
 
 interface Cobranca {
   valorUnitario: number;
-  valorTotal: number;
+  valorCorte?: number; // ausente em romaneios antigos (= valorTotal)
+  valorTotal: number; // total geral (corte + risco)
+  risco?: {
+    cobrar: boolean;
+    valorMetro: number;
+    metros: number;
+    valorTotal: number;
+  };
   observacao?: string;
 }
 
@@ -76,6 +83,20 @@ export async function renderRomaneioHTML(romaneio: Romaneio): Promise <string> {
     .join('');
 
   const totalGrade = grade.reduce((acc, item) => acc + item.quantidade, 0);
+
+  // Cobrança: corte + (opcional) impressão de risco
+  const valorCorte = cobranca.valorCorte ?? cobranca.valorTotal;
+  const risco = cobranca.risco?.cobrar ? cobranca.risco : null;
+  const linhaRisco = risco
+    ? `
+        <tr>
+          <td class="cell">Impressão de risco</td>
+          <td class="cell cell-right">${formatNumberBR(risco.metros, 2)} m</td>
+          <td class="cell cell-right">${formatBRL(risco.valorMetro)}/m</td>
+          <td class="cell cell-right">${formatBRL(risco.valorTotal)}</td>
+        </tr>
+      `
+    : '';
 
   return `
 <!DOCTYPE html>
@@ -426,11 +447,12 @@ export async function renderRomaneioHTML(romaneio: Romaneio): Promise <string> {
       </thead>
       <tbody>
         <tr>
-          <td class="cell">Peças principais</td>
+          <td class="cell">Corte</td>
           <td class="cell cell-right">${formatNumberBR(romaneio.quantidadePecas)}</td>
           <td class="cell cell-right">${formatBRL(cobranca.valorUnitario)}</td>
-          <td class="cell cell-right">${formatBRL(cobranca.valorTotal)}</td>
+          <td class="cell cell-right">${formatBRL(valorCorte)}</td>
         </tr>
+        ${linhaRisco}
         <tr class="row-total">
           <td class="cell" colspan="3">TOTAL GERAL</td>
           <td class="cell cell-right">${formatBRL(cobranca.valorTotal)}</td>

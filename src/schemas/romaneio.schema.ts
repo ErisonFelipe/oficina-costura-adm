@@ -8,11 +8,66 @@ const gradeItemSchema = z.object({
 });
 
 // ===== COBRANÇA =====
-const cobrancaSchema = z.object({
-  valorUnitario: z.number().min(0, 'Valor unitário deve ser positivo'),
-  valorTotal: z.number().min(0, 'Valor total deve ser positivo'),
-  observacao: z.string().max(500).optional().or(z.literal('')),
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+// Risco (impressão de risco cobrada por metro)
+const riscoSchema = z.object({
+  cobrar: z.boolean(),
+  valorMetro: z.number().min(0, 'Valor do metro deve ser positivo').default(0),
+  metros: z.number().min(0, 'Metragem deve ser positiva').default(0),
+  valorTotal: z.number().min(0).optional(), // ignorado: recalculado no servidor
 });
+
+/**
+ * Estrutura salva no JSON `cobranca`:
+ * - valorUnitario: valor unitário do corte (por peça)
+ * - valorCorte:    total do corte
+ * - risco:         { cobrar, valorMetro, metros, valorTotal } (opcional)
+ * - valorTotal:    TOTAL GERAL do romaneio (corte + risco)
+ *
+ * Romaneios antigos não têm `valorCorte` nem `risco`: nesse caso
+ * `valorTotal` é o próprio valor do corte, então continua compatível.
+ */
+const cobrancaSchema = z
+  .object({
+    valorUnitario: z.number().min(0, 'Valor unitário deve ser positivo'),
+    valorCorte: z.number().min(0, 'Valor do corte deve ser positivo').optional(),
+    valorTotal: z.number().min(0, 'Valor total deve ser positivo').optional(),
+    risco: riscoSchema.optional(),
+    observacao: z.string().max(500).optional().or(z.literal('')),
+  })
+  .refine((c) => c.valorCorte !== undefined || c.valorTotal !== undefined, {
+    message: 'Informe o valor do corte',
+    path: ['valorCorte'],
+  })
+  .refine(
+    (c) => !c.risco?.cobrar || (c.risco.valorMetro > 0 && c.risco.metros > 0),
+    {
+      message: 'Informe o valor do metro e a metragem do risco',
+      path: ['risco'],
+    }
+  )
+  .transform((c) => {
+    // Sem valorCorte (cliente antigo) → o valorTotal enviado é o do corte
+    const valorCorte = round2(c.valorCorte ?? c.valorTotal ?? 0);
+
+    const risco = c.risco?.cobrar
+      ? {
+          cobrar: true,
+          valorMetro: round2(c.risco.valorMetro),
+          metros: round2(c.risco.metros),
+          valorTotal: round2(c.risco.valorMetro * c.risco.metros),
+        }
+      : { cobrar: false, valorMetro: 0, metros: 0, valorTotal: 0 };
+
+    return {
+      valorUnitario: round2(c.valorUnitario),
+      valorCorte,
+      risco,
+      valorTotal: round2(valorCorte + risco.valorTotal),
+      observacao: c.observacao,
+    };
+  });
 
 // ===== CRIAR ROMANEIO =====
 export const createRomaneioSchema = z.object({
