@@ -50,17 +50,30 @@ export class UserService {
       updateData.email = data.email.toLowerCase();
     }
 
-    return prisma.user.update({
-      where: { id },
-      data: updateData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        active: true,
-        updatedAt: true,
-      },
+    const select = {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      active: true,
+      updatedAt: true,
+    } as const;
+
+    // Sem troca de senha: update simples, sessões continuam válidas.
+    if (!data.password) {
+      return prisma.user.update({ where: { id }, data: updateData, select });
+    }
+
+    // Troca de senha: atualiza e derruba todas as sessões (refresh tokens)
+    // na mesma transação. Se a revogação falhar, a senha também não muda.
+    // Quem estiver logado continua só até o access token expirar (15 min).
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({ where: { id }, data: updateData, select });
+      await tx.refreshToken.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return user;
     });
   }
 
