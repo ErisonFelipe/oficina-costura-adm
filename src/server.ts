@@ -61,8 +61,11 @@ await app.register(jwt, {
     timeWindow: '1 minute',
     // Conta por visitante, não por borda do CloudFront (ver utils/clientIp.ts)
     keyGenerator: clientIp,
-    errorResponseBuilder: ()=>({
-      error:'Muitas requisições. Tente novamente em breve',
+    // O plugin LANÇA o que este builder devolve: sem statusCode vira 500.
+    // O painel lê `message` quando não há `error` (src/lib/api.ts).
+    errorResponseBuilder: () => ({
+      statusCode: 429,
+      message: 'Muitas requisições. Tente novamente em breve',
     }),
   });
 

@@ -14,7 +14,8 @@ export async function authRoutes(app: FastifyInstance) {
           max: 5,
           timeWindow: '15 minutes',
           errorResponseBuilder: () => ({
-            error: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
+            statusCode: 429,
+            message: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
           }),
         },
       },
@@ -36,7 +37,8 @@ export async function authRoutes(app: FastifyInstance) {
           max: 30,
           timeWindow: '15 minutes',
           errorResponseBuilder: () => ({
-            error: 'Muitas renovações. Tente novamente em 15 minutos.',
+            statusCode: 429,
+            message: 'Muitas renovações. Tente novamente em 15 minutos.',
           }),
         },
       },
@@ -71,7 +73,8 @@ export async function authRoutes(app: FastifyInstance) {
           max: 3,
           timeWindow: '1 hour',
           errorResponseBuilder: () => ({
-            error: 'Muitos cadastros. Tente novamente em 1 hora.',
+            statusCode: 429,
+            message: 'Muitos cadastros. Tente novamente em 1 hora.',
           }),
         },
       },
