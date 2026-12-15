@@ -16,6 +16,7 @@ import { clientRoutes } from './routes/client.routes';
 import { dashboardRoutes } from './routes/dashboard.routes';
 import { publicRoutes } from './routes/public.routes';
 import { closeBrowser } from './utils/pdfGenerator';
+import { clientIp } from './utils/clientIp';
 
 async function bootstrap() {
   const app = Fastify({
@@ -58,6 +59,8 @@ await app.register(jwt, {
     global: false,
     max: 100,
     timeWindow: '1 minute',
+    // Conta por visitante, não por borda do CloudFront (ver utils/clientIp.ts)
+    keyGenerator: clientIp,
     errorResponseBuilder: ()=>({
       error:'Muitas requisições. Tente novamente em breve',
     }),

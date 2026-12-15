@@ -6,6 +6,7 @@ import {
   clearRefreshCookie,
   getRefreshCookie,
 } from '../utils/cookies';
+import { clientIp } from '../utils/clientIp';
 
 export class AuthController {
   /**
@@ -45,7 +46,7 @@ export class AuthController {
     const { token: refreshToken, expiresAt } = await authService.createRefreshToken({
       userId: user.id,
       userAgent: req.headers['user-agent'],
-      ipAddress: req.ip,
+      ipAddress: clientIp(req),
     });
 
     // Salva refresh token em cookie httpOnly
@@ -79,7 +80,7 @@ export class AuthController {
     const result = await authService.refresh({
       token: refreshToken,
       userAgent: req.headers['user-agent'],
-      ipAddress: req.ip,
+      ipAddress: clientIp(req),
     });
 
     if (!result) {

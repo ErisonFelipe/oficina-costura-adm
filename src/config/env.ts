@@ -14,6 +14,12 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().default('localhost'),
   COOKIE_SECURE: z.coerce.boolean().default(false),
   ENABLE_SWAGGER: z.coerce.boolean().default(false),
+  // Valor do header X-Origin-Verify que o CloudFront envia para a origem.
+  // Com ele, o rate limit usa o IP do visitante em vez do IP da borda.
+  CLOUDFRONT_ORIGIN_SECRET: z
+    .string()
+    .min(32, 'CLOUDFRONT_ORIGIN_SECRET precisa ter pelo menos 32 caracteres')
+    .optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
