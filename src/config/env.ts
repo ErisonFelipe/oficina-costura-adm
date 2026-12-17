@@ -1,6 +1,18 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+// z.coerce.boolean() usa Boolean(valor): a string "false" vira TRUE.
+// Aqui só "true"/"1"/"yes"/"on" ligam; vazio, "false", "0" etc. desligam.
+const envBool = (padrao: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((v) =>
+      v === undefined || v.trim() === ''
+        ? padrao
+        : ['true', '1', 'yes', 'on'].includes(v.trim().toLowerCase()),
+    );
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3334),
@@ -12,8 +24,10 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET precisa ter pelo menos 32 caracteres'),
   COOKIE_DOMAIN: z.string().default('localhost'),
-  COOKIE_SECURE: z.coerce.boolean().default(false),
-  ENABLE_SWAGGER: z.coerce.boolean().default(false),
+  COOKIE_SECURE: envBool(false),
+  // Swagger (/docs) expõe o mapa de todas as rotas. Em produção nunca sobe,
+  // nem com ENABLE_SWAGGER=true (ver server.ts).
+  ENABLE_SWAGGER: envBool(false),
   // Valor do header X-Origin-Verify que o CloudFront envia para a origem.
   // Com ele, o rate limit usa o IP do visitante em vez do IP da borda.
   CLOUDFRONT_ORIGIN_SECRET: z
