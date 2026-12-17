@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import type { FastifyError } from 'fastify';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
@@ -36,7 +37,20 @@ async function bootstrap() {
     },
   });
 
+  // Swagger só em desenvolvimento/teste, e só se pedido explicitamente.
+  const swaggerLigado = env.ENABLE_SWAGGER && env.NODE_ENV !== 'production';
+
   // ===== PLUGINS =====
+// ===== CABEÇALHOS DE SEGURANÇA =====
+// API só devolve JSON, PDF e uma página de aviso com <style> inline:
+// os padrões do helmet (CSP default-src 'self', style-src com 'unsafe-inline',
+// nosniff, X-Frame-Options, HSTS, Referrer-Policy no-referrer) servem.
+// CORP fica same-site porque o painel (CloudFront) e a API dividem o domínio.
+await app.register(helmet, {
+  crossOriginResourcePolicy: { policy: 'same-site' },
+  // O Swagger UI (só em dev) usa script inline; em produção a CSP fica inteira.
+  contentSecurityPolicy: swaggerLigado ? false : undefined,
+});
 await app.register(cors, {
   origin: [env.ADMIN_URL, 'http://localhost:5174'],
   credentials: true,
@@ -86,9 +100,11 @@ app.addContentTypeParser(
   }
 );
 
-  // ===== SWAGGER =====
-// ===== SWAGGER (só se habilitado) =====
-if (env.ENABLE_SWAGGER) {
+// ===== SWAGGER (só fora de produção e se habilitado) =====
+if (env.ENABLE_SWAGGER && !swaggerLigado) {
+  app.log.warn('ENABLE_SWAGGER ignorado: /docs não sobe com NODE_ENV=production');
+}
+if (swaggerLigado) {
   await app.register(swagger, {
     openapi: {
       info: {
@@ -162,7 +178,7 @@ app.setErrorHandler((error: FastifyError, request, reply) => {
 
     await app.listen({ port: env.PORT, host: env.HOST });
     app.log.info(`🚀 Admin API rodando em http://localhost:${env.PORT}`);
-    if (env.ENABLE_SWAGGER) {
+    if (swaggerLigado) {
       app.log.info(`📚 Documentação: http://localhost:${env.PORT}/docs`);
     }
   } catch (err) {
