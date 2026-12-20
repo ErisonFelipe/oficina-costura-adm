@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { clientController } from '../controllers/client.controller';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, requireRoles } from '../middlewares/auth.middleware';
 
 export async function clientRoutes(app: FastifyInstance) {
   // Todas as rotas exigem autenticação
   app.addHook('preHandler', authenticate);
+  app.addHook('preHandler', requireRoles);
 
   // Listar com filtros e paginação
   app.get('/', {
@@ -38,6 +39,7 @@ export async function clientRoutes(app: FastifyInstance) {
 
   // Criar novo
   app.post('/', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Clientes'],
       summary: 'Criar cliente',
@@ -48,6 +50,7 @@ export async function clientRoutes(app: FastifyInstance) {
 
   // Atualizar
   app.patch('/:id', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Clientes'],
       summary: 'Atualizar cliente',
@@ -58,6 +61,7 @@ export async function clientRoutes(app: FastifyInstance) {
 
   // Deletar
   app.delete('/:id', {
+    config: { roles: ['ADMIN'] },
     schema: {
       tags: ['Clientes'],
       summary: 'Deletar cliente',
