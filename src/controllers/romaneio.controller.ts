@@ -4,6 +4,8 @@ import {
   createRomaneioSchema,
   updateRomaneioSchema,
   listRomaneiosQuerySchema,
+  updateStatusSchema,
+  updatePagamentoSchema,
 } from '../schemas/romaneio.schema';
 import { renderRomaneioHTML } from '../templates/romaneio.template';
 import { htmlToPDF } from '../utils/pdfGenerator';
@@ -129,6 +131,73 @@ export class RomaneioController {
       return reply.status(500).send({
         error: 'Erro ao atualizar romaneio',
       });
+    }
+  }
+
+  /**
+   * PATCH /api/admin/romaneios/:id/status
+   */
+  async updateStatus(
+    req: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) {
+    const parsed = updateStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Dados inválidos',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      const romaneio = await romaneioService.updateStatus(req.params.id, parsed.data);
+      return reply.send({ message: 'Status atualizado', data: romaneio });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Romaneio não encontrado') {
+        return reply.status(404).send({ error: 'Romaneio não encontrado' });
+      }
+      req.log.error(err);
+      return reply.status(500).send({ error: 'Erro ao atualizar status' });
+    }
+  }
+
+  /**
+   * PATCH /api/admin/romaneios/:id/pagamento
+   */
+  async updatePagamento(
+    req: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) {
+    const parsed = updatePagamentoSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Dados inválidos',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    try {
+      const romaneio = await romaneioService.updatePagamento(req.params.id, parsed.data);
+      return reply.send({ message: 'Pagamento atualizado', data: romaneio });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Romaneio não encontrado') {
+        return reply.status(404).send({ error: 'Romaneio não encontrado' });
+      }
+      req.log.error(err);
+      return reply.status(500).send({ error: 'Erro ao atualizar pagamento' });
+    }
+  }
+
+  /**
+   * GET /api/admin/romaneios/recebiveis
+   */
+  async recebiveis(req: FastifyRequest, reply: FastifyReply) {
+    try {
+      const data = await romaneioService.recebiveis();
+      return reply.send({ data });
+    } catch (err) {
+      req.log.error(err);
+      return reply.status(500).send({ error: 'Erro ao buscar contas a receber' });
     }
   }
 

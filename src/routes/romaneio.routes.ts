@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { romaneioController } from '../controllers/romaneio.controller';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 
 export async function romaneioRoutes(app: FastifyInstance) {
   // Todas as rotas exigem autenticação (JWT)
@@ -34,6 +34,17 @@ export async function romaneioRoutes(app: FastifyInstance) {
       security: [{ bearerAuth: [] }],
     },
     handler: romaneioController.createPdfLink.bind(romaneioController),
+  });
+
+  // Contas a receber (financeiro: só ADMIN/MANAGER; antes de /:id)
+  app.get('/recebiveis', {
+    preHandler: authorize('ADMIN', 'MANAGER'),
+    schema: {
+      tags: ['Romaneios'],
+      summary: 'Contas a receber agrupadas por cliente',
+      security: [{ bearerAuth: [] }],
+    },
+    handler: romaneioController.recebiveis.bind(romaneioController),
   });
 
   // Estatísticas (PRECISA vir antes de /:id)
@@ -74,6 +85,27 @@ export async function romaneioRoutes(app: FastifyInstance) {
       security: [{ bearerAuth: [] }],
     },
     handler: romaneioController.update.bind(romaneioController),
+  });
+
+  // Mudar status de produção
+  app.patch('/:id/status', {
+    schema: {
+      tags: ['Romaneios'],
+      summary: 'Mudar status de produção do romaneio',
+      security: [{ bearerAuth: [] }],
+    },
+    handler: romaneioController.updateStatus.bind(romaneioController),
+  });
+
+  // Registrar pagamento (financeiro: só ADMIN/MANAGER)
+  app.patch<{ Params: { id: string } }>('/:id/pagamento', {
+    preHandler: authorize('ADMIN', 'MANAGER'),
+    schema: {
+      tags: ['Romaneios'],
+      summary: 'Registrar pagamento do romaneio',
+      security: [{ bearerAuth: [] }],
+    },
+    handler: romaneioController.updatePagamento.bind(romaneioController),
   });
 
   // Deletar romaneio
