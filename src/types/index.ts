@@ -13,3 +13,10 @@ declare module '@fastify/jwt' {
     user: JwtPayload;
   }
 }
+
+// Perfis permitidos por rota: `config: { roles: [...] }` (checado em requireRoles)
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    roles?: UserRole[];
+  }
+}

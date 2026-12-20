@@ -3,8 +3,8 @@ import { dashboardController } from '../controllers/dashboard.controller';
 import { authorize } from '../middlewares/auth.middleware';
 
 export async function dashboardRoutes(app: FastifyInstance) {
-  // Dados financeiros: só ADMIN e MANAGER (VIEWER não vê faturamento)
-  app.addHook('preHandler', authorize('ADMIN', 'MANAGER'));
+  // Dados financeiros: só ADMIN (Gerente e Visualizador não veem faturamento)
+  app.addHook('preHandler', authorize('ADMIN'));
 
   app.get('/', {
     schema: {

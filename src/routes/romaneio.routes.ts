@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { romaneioController } from '../controllers/romaneio.controller';
-import { authenticate, authorize } from '../middlewares/auth.middleware';
+import { authenticate, requireRoles } from '../middlewares/auth.middleware';
 
 export async function romaneioRoutes(app: FastifyInstance) {
   // Todas as rotas exigem autenticação (JWT)
   app.addHook('preHandler', authenticate);
+  app.addHook('preHandler', requireRoles);
 
   // Listar com filtros e paginação
   app.get('/', {
@@ -18,6 +19,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
     // Gerar PDF (precisa vir antes de /:id)
   app.get('/:id/pdf', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Gerar PDF do romaneio',
@@ -28,6 +30,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Link público e temporário do PDF (para enviar ao cliente)
   app.post('/:id/link', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Gerar link público (assinado, 30 dias) do PDF',
@@ -38,7 +41,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Contas a receber (financeiro: só ADMIN/MANAGER; antes de /:id)
   app.get('/recebiveis', {
-    preHandler: authorize('ADMIN', 'MANAGER'),
+    config: { roles: ['ADMIN'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Contas a receber agrupadas por cliente',
@@ -69,6 +72,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Criar novo romaneio
   app.post('/', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Criar romaneio',
@@ -79,6 +83,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Atualizar romaneio
   app.patch('/:id', {
+    config: { roles: ['ADMIN', 'MANAGER'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Atualizar romaneio',
@@ -99,7 +104,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Registrar pagamento (financeiro: só ADMIN/MANAGER)
   app.patch<{ Params: { id: string } }>('/:id/pagamento', {
-    preHandler: authorize('ADMIN', 'MANAGER'),
+    config: { roles: ['ADMIN'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Registrar pagamento do romaneio',
@@ -110,6 +115,7 @@ export async function romaneioRoutes(app: FastifyInstance) {
 
   // Deletar romaneio
   app.delete('/:id', {
+    config: { roles: ['ADMIN'] },
     schema: {
       tags: ['Romaneios'],
       summary: 'Deletar romaneio',

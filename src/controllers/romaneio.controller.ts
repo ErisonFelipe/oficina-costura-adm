@@ -10,6 +10,7 @@ import {
 import { renderRomaneioHTML } from '../templates/romaneio.template';
 import { htmlToPDF } from '../utils/pdfGenerator';
 import { criarTokenPdf } from '../utils/pdfLink';
+import { filtrarRomaneio, podeVerPagamento } from '../utils/romaneioAcesso';
 
 export class RomaneioController {
   /**
@@ -25,11 +26,14 @@ export class RomaneioController {
       });
     }
 
+    // Vencimento é dado de pagamento: só o ADMIN define
+    if (!podeVerPagamento(req.user.role)) delete parsed.data.vencimento;
+
     try {
       const romaneio = await romaneioService.create(parsed.data);
       return reply.status(201).send({
         message: 'Romaneio criado com sucesso',
-        data: romaneio,
+        data: filtrarRomaneio(romaneio, req.user.role),
       });
     } catch (err) {
       req.log.error(err);
@@ -52,9 +56,17 @@ export class RomaneioController {
       });
     }
 
+    // Filtro por pagamento revela quem pagou: só para quem pode ver pagamento
+    const filtros = podeVerPagamento(req.user.role)
+      ? parsed.data
+      : { ...parsed.data, pagamento: undefined, vencidos: false };
+
     try {
-      const result = await romaneioService.findAll(parsed.data);
-      return reply.send(result);
+      const result = await romaneioService.findAll(filtros);
+      return reply.send({
+        ...result,
+        data: result.data.map((r) => filtrarRomaneio(r, req.user.role)),
+      });
     } catch (err) {
       req.log.error(err);
       return reply.status(500).send({
@@ -92,7 +104,7 @@ export class RomaneioController {
         return reply.status(404).send({ error: 'Romaneio não encontrado' });
       }
 
-      return reply.send({ data: romaneio });
+      return reply.send({ data: filtrarRomaneio(romaneio, req.user.role) });
     } catch (err) {
       req.log.error(err);
       return reply.status(500).send({
@@ -117,11 +129,13 @@ export class RomaneioController {
       });
     }
 
+    if (!podeVerPagamento(req.user.role)) delete parsed.data.vencimento;
+
     try {
       const romaneio = await romaneioService.update(req.params.id, parsed.data);
       return reply.send({
         message: 'Romaneio atualizado com sucesso',
-        data: romaneio,
+        data: filtrarRomaneio(romaneio, req.user.role),
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'Romaneio não encontrado') {
@@ -151,7 +165,10 @@ export class RomaneioController {
 
     try {
       const romaneio = await romaneioService.updateStatus(req.params.id, parsed.data);
-      return reply.send({ message: 'Status atualizado', data: romaneio });
+      return reply.send({
+        message: 'Status atualizado',
+        data: filtrarRomaneio(romaneio, req.user.role),
+      });
     } catch (err) {
       if (err instanceof Error && err.message === 'Romaneio não encontrado') {
         return reply.status(404).send({ error: 'Romaneio não encontrado' });
