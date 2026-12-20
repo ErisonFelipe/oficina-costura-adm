@@ -100,8 +100,34 @@ model Romaneio {
   clientId  String?
   client    Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
+  // Produção: recebido → em corte → pronto → entregue
+  status                 RomaneioStatus  @default(RECEBIDO)
+  statusEm               DateTime        @default(now()) // quando o status mudou
+
+  // Pagamento: pagamentoStatus é calculado no servidor (valorPago × total)
+  pagamentoStatus        PagamentoStatus @default(A_RECEBER)
+  valorPago              Float           @default(0)
+  vencimento             String? // YYYY-MM-DD
+  pagoEm                 String? // YYYY-MM-DD (último pagamento)
+  formaPagamento         String?
+
   @@index([cliente])
   @@index([createdAt])
+  @@index([status])
+  @@index([pagamentoStatus])
+}
+
+enum RomaneioStatus {
+  RECEBIDO // Tecido recebido, aguardando corte
+  EM_CORTE // Em corte
+  PRONTO   // Cortado, aguardando retirada/entrega
+  ENTREGUE // Entregue ao cliente
+}
+
+enum PagamentoStatus {
+  A_RECEBER // Nada pago
+  PARCIAL   // Pago em parte
+  PAGO      // Quitado
 }
 
 // ===== USUÁRIOS ADMINISTRATIVOS =====

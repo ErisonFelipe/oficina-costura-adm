@@ -69,6 +69,12 @@ const cobrancaSchema = z
     };
   });
 
+// ===== STATUS DE PRODUÇÃO / PAGAMENTO =====
+export const ROMANEIO_STATUS = ['RECEBIDO', 'EM_CORTE', 'PRONTO', 'ENTREGUE'] as const;
+export const PAGAMENTO_STATUS = ['A_RECEBER', 'PARCIAL', 'PAGO'] as const;
+
+const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD');
+
 // ===== CRIAR ROMANEIO =====
 export const createRomaneioSchema = z.object({
   cliente: z.string().min(2, 'Cliente é obrigatório').max(150),
@@ -94,6 +100,9 @@ export const createRomaneioSchema = z.object({
   grade: z.array(gradeItemSchema).min(1, 'Adicione pelo menos uma linha na grade'),
   cobranca: cobrancaSchema,
   observacoes: z.string().max(1000).optional().or(z.literal('')),
+  // Opcionais na criação; depois mudam pelas rotas /status e /pagamento
+  status: z.enum(ROMANEIO_STATUS).optional(),
+  vencimento: dataISO.nullable().optional(),
 });
 
 // ===== ATUALIZAR ROMANEIO =====
@@ -105,9 +114,45 @@ export const listRomaneiosQuerySchema = z.object({
   cliente: z.string().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: z.enum(ROMANEIO_STATUS).optional(),
+  // PENDENTE = A_RECEBER + PARCIAL (tudo que ainda tem saldo)
+  pagamento: z.enum([...PAGAMENTO_STATUS, 'PENDENTE']).optional(),
+  // Sem z.coerce.boolean(): ele transforma "false" em true
+  vencidos: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
 });
+
+// ===== MUDAR STATUS DE PRODUÇÃO =====
+export const updateStatusSchema = z.object({
+  status: z.enum(ROMANEIO_STATUS),
+});
+
+// ===== REGISTRAR PAGAMENTO =====
+// valorPago é o TOTAL já pago (não o incremento). quitar=true paga o saldo todo.
+export const updatePagamentoSchema = z
+  .object({
+    valorPago: z.number().min(0, 'Valor pago não pode ser negativo').optional(),
+    quitar: z.boolean().optional(),
+    pagoEm: dataISO.nullable().optional(),
+    vencimento: dataISO.nullable().optional(),
+    formaPagamento: z.string().max(50).nullable().optional().or(z.literal('')),
+  })
+  .refine(
+    (p) =>
+      p.valorPago !== undefined ||
+      p.quitar !== undefined ||
+      p.pagoEm !== undefined ||
+      p.vencimento !== undefined ||
+      p.formaPagamento !== undefined,
+    { message: 'Nada para atualizar' }
+  );
 
 // ===== TIPOS EXPORTADOS =====
 export type CreateRomaneioInput = z.infer<typeof createRomaneioSchema>;
 export type UpdateRomaneioInput = z.infer<typeof updateRomaneioSchema>;
 export type ListRomaneiosQuery = z.infer<typeof listRomaneiosQuerySchema>;
+export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
+export type UpdatePagamentoInput = z.infer<typeof updatePagamentoSchema>;
+export type RomaneioStatus = (typeof ROMANEIO_STATUS)[number];
