@@ -35,6 +35,9 @@ async function getBrowser(): Promise<Browser> {
       '--disable-features=IsolateOrigins,site-per-process',
       '--font-render-hinting=none',
       '--js-flags=--max-old-space-size=256',
+      // Sem isto o Chromium guarda até ~12 processos de páginas já fechadas.
+      // Só um PDF é gerado por vez, então um processo basta (t2.micro tem 1 GB).
+      '--renderer-process-limit=1',
     ],
     protocolTimeout: PDF_TIMEOUT_MS,
   }).then((browser) => {
@@ -48,6 +51,11 @@ async function getBrowser(): Promise<Browser> {
     });
 
     return browser;
+  }).catch((err) => {
+    // Sem limpar, a falha ficaria guardada e todo PDF seguinte falharia
+    // até reiniciar a API. Assim a próxima geração tenta abrir de novo.
+    browserLaunchPromise = null;
+    throw err;
   });
 
   return browserLaunchPromise;
