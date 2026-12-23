@@ -5,6 +5,7 @@ export interface JwtPayload {
   email: string;
   role: UserRole;
   name: string;
+  sid?: string;      // id da sessão (família de refresh tokens)
 }
 
 declare module '@fastify/jwt' {

@@ -66,7 +66,7 @@ export class UserService {
 
     // Troca de senha: atualiza e derruba todas as sessões (refresh tokens)
     // na mesma transação. Se a revogação falhar, a senha também não muda.
-    // Quem estiver logado continua só até o access token expirar (15 min).
+    // O access token também para de valer na hora (authenticate checa a sessão).
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.update({ where: { id }, data: updateData, select });
       await tx.refreshToken.updateMany({

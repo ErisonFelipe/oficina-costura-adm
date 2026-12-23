@@ -1,5 +1,20 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { prisma } from '../config/database';
+import { env } from '../config/env';
+
+const HORA = 60 * 60 * 1000;
+
+// Dois pedidos de refresh quase juntos (duas abas) apresentam o mesmo token.
+// Dentro dessa janela, o segundo só leva 401; fora dela, é tratado como roubo.
+const JANELA_CORRIDA_MS = 30 * 1000;
+
+const userSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  active: true,
+} as const;
 
 export class RefreshTokenService {
   /**
@@ -21,71 +36,120 @@ export class RefreshTokenService {
     return createHash('sha256').update(token).digest('hex');
   }
 
-  /**
-   * Cria um novo refresh token para um usuário.
-   */
-  async create(data: {
-    userId: string;
-    expiresInDays: number;
-    userAgent?: string;
-    ipAddress?: string;
-  }) {
-    const { token, hash } = this.generateToken();
+  /** Validade de um token: SESSION_IDLE_HOURS, sem passar do limite da sessão. */
+  private proximoVencimento(familyExpiresAt: Date): Date {
+    const idle = new Date(Date.now() + env.SESSION_IDLE_HOURS * HORA);
+    return idle < familyExpiresAt ? idle : familyExpiresAt;
+  }
 
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + data.expiresInDays);
+  /**
+   * Abre uma sessão nova (login). Retorna o token em texto puro (vai para o
+   * cookie) e o id da sessão (vai no access token como `sid`).
+   */
+  async create(data: { userId: string; userAgent?: string; ipAddress?: string }) {
+    const familyId = randomUUID();
+    const familyExpiresAt = new Date(Date.now() + env.SESSION_MAX_DAYS * 24 * HORA);
+    const { token, hash } = this.generateToken();
+    const expiresAt = this.proximoVencimento(familyExpiresAt);
 
     await prisma.refreshToken.create({
       data: {
         token: hash,
         userId: data.userId,
+        familyId,
+        familyExpiresAt,
         expiresAt,
         userAgent: data.userAgent || null,
         ipAddress: data.ipAddress || null,
       },
     });
 
-    // Retorna o token em texto puro (vai para o cookie)
-    return { token, expiresAt };
+    return { token, expiresAt, familyId };
   }
 
   /**
-   * Valida um refresh token e retorna o registro (com user).
-   * Retorna null se inválido, expirado ou revogado.
+   * Rotação: troca o token atual por um novo da mesma sessão.
+   * Retorna null se o token for inválido, expirado, revogado ou o usuário
+   * estiver inativo. Se um token JÁ ROTACIONADO aparecer de novo (fora da
+   * janela de corrida), alguém copiou o cookie: a sessão inteira cai.
    */
-  async validate(token: string) {
-    const hash = this.hashToken(token);
+  async rotate(oldToken: string, userAgent?: string, ipAddress?: string) {
+    const hash = this.hashToken(oldToken);
+    const agora = new Date();
 
     const record = await prisma.refreshToken.findUnique({
       where: { token: hash },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            active: true,
-          },
-        },
+      include: { user: { select: userSelect } },
+    });
+    if (!record) return null;
+
+    if (record.revokedAt) {
+      if (agora.getTime() - record.revokedAt.getTime() > JANELA_CORRIDA_MS) {
+        await this.revokeFamily(record.familyId);
+      }
+      return null;
+    }
+    if (record.expiresAt < agora || !record.user.active) return null;
+
+    // Revoga o antigo de forma atômica: se outro pedido levou antes, desiste.
+    const { count } = await prisma.refreshToken.updateMany({
+      where: { id: record.id, revokedAt: null },
+      data: { revokedAt: agora },
+    });
+    if (count === 0) return null;
+
+    // Tokens de antes desta versão não têm limite próprio: ganham o de agora
+    // (SESSION_MAX_DAYS a partir desta renovação, sem passar do vencimento antigo).
+    const familyExpiresAt =
+      record.familyExpiresAt ??
+      new Date(Math.min(record.expiresAt.getTime(), agora.getTime() + env.SESSION_MAX_DAYS * 24 * HORA));
+    const { token, hash: novoHash } = this.generateToken();
+    const expiresAt = this.proximoVencimento(familyExpiresAt);
+
+    await prisma.refreshToken.create({
+      data: {
+        token: novoHash,
+        userId: record.userId,
+        familyId: record.familyId,
+        familyExpiresAt,
+        expiresAt,
+        userAgent: userAgent || null,
+        ipAddress: ipAddress || null,
       },
     });
 
-    if (!record) return null;
-    if (record.revokedAt) return null;
-    if (record.expiresAt < new Date()) return null;
-    if (!record.user.active) return null;
-
-    return record;
+    return { token, expiresAt, familyId: record.familyId, user: record.user };
   }
 
   /**
-   * Revoga um refresh token específico.
+   * A sessão está viva? (algum token ativo e não vencido, usuário ativo)
+   * Chamado a cada requisição autenticada; devolve o perfil ATUAL do usuário.
    */
+  async sessaoAtiva(familyId: string) {
+    const record = await prisma.refreshToken.findFirst({
+      where: {
+        familyId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { active: true },
+      },
+      select: { user: { select: { role: true } } },
+    });
+    return record?.user ?? null;
+  }
+
+  /** Logout: derruba a sessão do token informado (todas as rotações dela). */
   async revoke(token: string) {
-    const hash = this.hashToken(token);
+    const record = await prisma.refreshToken.findUnique({
+      where: { token: this.hashToken(token) },
+      select: { familyId: true },
+    });
+    if (record) await this.revokeFamily(record.familyId);
+  }
+
+  async revokeFamily(familyId: string) {
     await prisma.refreshToken.updateMany({
-      where: { token: hash, revokedAt: null },
+      where: { familyId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
   }
@@ -98,30 +162,6 @@ export class RefreshTokenService {
     await prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
-    });
-  }
-
-  /**
-   * Rotação: revoga o token atual e cria um novo.
-   * Retorna o novo token em texto puro.
-   */
-  async rotate(oldToken: string, userAgent?: string, ipAddress?: string) {
-    const record = await this.validate(oldToken);
-    if (!record) return null;
-
-    // Revoga o antigo
-    await this.revoke(oldToken);
-
-    // Cria o novo (mesma duração)
-    const expiresInDays = Math.ceil(
-      (record.expiresAt.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    return this.create({
-      userId: record.userId,
-      expiresInDays: Math.max(expiresInDays, 1),
-      userAgent,
-      ipAddress,
     });
   }
 

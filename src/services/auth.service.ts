@@ -42,14 +42,12 @@ export class AuthService {
     userAgent?: string;
     ipAddress?: string;
   }) {
-    const { token, expiresAt } = await refreshTokenService.create({
+    // Sessão: SESSION_IDLE_HOURS parada / SESSION_MAX_DAYS no máximo
+    return refreshTokenService.create({
       userId: data.userId,
-      expiresInDays: 30, // 30 dias
       userAgent: data.userAgent,
       ipAddress: data.ipAddress,
     });
-
-    return { token, expiresAt };
   }
 
   /**
@@ -71,21 +69,16 @@ export class AuthService {
       return null;
     }
 
-    // Pega o usuário associado (para gerar novo access token)
-    const record = await refreshTokenService.validate(rotated.token);
-    if (!record) {
-      return null;
-    }
-
     return {
-      user: record.user,
+      user: rotated.user,
       refreshToken: rotated.token,
       expiresAt: rotated.expiresAt,
+      familyId: rotated.familyId,
     };
   }
 
   /**
-   * Revoga um refresh token específico (logout).
+   * Logout: derruba a sessão inteira (o access token dela para de valer na hora).
    */
   async logout(refreshToken: string) {
     await refreshTokenService.revoke(refreshToken);

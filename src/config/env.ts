@@ -21,7 +21,10 @@ const envSchema = z.object({
   ADMIN_URL: z.string().url().default('http://localhost:5174'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET precisa ter pelo menos 32 caracteres'),
   JWT_EXPIRES_IN: z.string().default('15m'),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('30d'), // não usado: ver SESSION_*
+  // Sessão do painel: cai após X horas sem uso e, mesmo em uso, após Y dias.
+  SESSION_IDLE_HOURS: z.coerce.number().positive().default(24),
+  SESSION_MAX_DAYS: z.coerce.number().positive().default(7),
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET precisa ter pelo menos 32 caracteres'),
   COOKIE_DOMAIN: z.string().default('localhost'),
   COOKIE_SECURE: envBool(false),

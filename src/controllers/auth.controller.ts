@@ -7,6 +7,7 @@ import {
   getRefreshCookie,
 } from '../utils/cookies';
 import { clientIp } from '../utils/clientIp';
+import { env } from '../config/env';
 
 export class AuthController {
   /**
@@ -31,23 +32,24 @@ export class AuthController {
       });
     }
 
-    // Gera access token (JWT) — 15 min
+    // Abre a sessão (refresh token no banco) — o id dela vai no access token
+    const { token: refreshToken, expiresAt, familyId } = await authService.createRefreshToken({
+      userId: user.id,
+      userAgent: req.headers['user-agent'],
+      ipAddress: clientIp(req),
+    });
+
+    // Access token (JWT) — curto; só vale enquanto a sessão `sid` estiver ativa
     const accessToken = await reply.jwtSign(
       {
         sub: user.id,
         email: user.email,
         role: user.role,
         name: user.name,
+        sid: familyId,
       },
-      { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
+      { expiresIn: env.JWT_EXPIRES_IN }
     );
-
-    // Gera refresh token (30 dias) — salvo no banco
-    const { token: refreshToken, expiresAt } = await authService.createRefreshToken({
-      userId: user.id,
-      userAgent: req.headers['user-agent'],
-      ipAddress: clientIp(req),
-    });
 
     // Salva refresh token em cookie httpOnly
     setRefreshCookie(reply, refreshToken, expiresAt);
@@ -96,8 +98,9 @@ export class AuthController {
         email: result.user.email,
         role: result.user.role,
         name: result.user.name,
+        sid: result.familyId,
       },
-      { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
+      { expiresIn: env.JWT_EXPIRES_IN }
     );
 
     // Rotaciona o cookie com o novo refresh token

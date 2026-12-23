@@ -182,8 +182,14 @@ model RefreshToken {
   userAgent String?
   ipAddress String?
   createdAt DateTime  @default(now())
+  // Sessão: todos os tokens gerados por rotação a partir de um mesmo login.
+  // Vai no access token como `sid`; revogar a família derruba a sessão na hora.
+  familyId        String
+  // Limite absoluto da sessão (a rotação nunca passa daqui). Null = tokens antigos.
+  familyExpiresAt DateTime?
 
   @@index([userId])
+  @@index([familyId])
   @@index([token])
   @@index([expiresAt])
 }

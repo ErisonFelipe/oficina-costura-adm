@@ -1,14 +1,32 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import { refreshTokenService } from '../services/refresh-token.service';
 
+function naoAutenticado(reply: FastifyReply) {
+  return reply.status(401).send({
+    error: 'Não autenticado',
+    message: 'Token inválido ou expirado',
+  });
+}
+
+/**
+ * Valida o JWT E a sessão dele no banco: logout, troca de senha, usuário
+ * desativado ou removido derrubam o acesso na hora, sem esperar o JWT vencer.
+ * O perfil (role) usado nas permissões é o atual do banco, não o do token.
+ */
 export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
   try {
     await req.jwtVerify();
-  } catch (err) {
-    return reply.status(401).send({
-      error: 'Não autenticado',
-      message: 'Token inválido ou expirado',
-    });
+  } catch {
+    return naoAutenticado(reply);
   }
+
+  // Token emitido antes das sessões revogáveis: o painel renova e ganha um sid
+  if (!req.user.sid) return naoAutenticado(reply);
+
+  const sessao = await refreshTokenService.sessaoAtiva(req.user.sid);
+  if (!sessao) return naoAutenticado(reply);
+
+  req.user.role = sessao.role;
 }
 
 export function authorize(...roles: string[]) {
